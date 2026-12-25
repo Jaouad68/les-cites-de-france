@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Les cités de France</title>
+<meta name="claude:search" content="Carte de France interactive des cités et quartiers prioritaires. On clique sur un département, puis sur une ville, pour voir ses quartiers, leur contour, leur nombre d'habitants et l'histoire des plus connus. Outre-mer compris, recherche, jeux de géographie, frise et lexique. Atlas éducatif, bleu ciel, jaune et rouge.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sky:light-dark(#86d2ff,#0a1d38);--land:light-dark(#ffffff,#234a78);--bg:light-dark(#fff,#0f2645);--ink:light-dark(#0a1a33,#eef6ff);--soft:light-dark(#44546e,#b3c6df);--line:light-dark(#d5e0ec,#2c4a70);--blue:light-dark(#0f55d9,#7db4ff);--sun:#ffd400;--red:#ff4b2b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.08;font-stretch:115%;font-weight:800;text-wrap:balance}p{margin:0}a{color:var(--blue)}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh;min-height:560px}
+.top{grid-column:1/-1;background:var(--sun);color:#0a1a33;display:flex;align-items:center;gap:18px;padding:10px 18px}
+h1{font-size:24px;letter-spacing:-.01em;white-space:nowrap}
+.find{position:relative;flex:1;max-width:460px;margin-left:auto}
+.find input{width:100%;height:46px;border:0;border-radius:12px;padding:0 16px;background:#fff;color:#0a1a33;font-size:16px}
+.find ul{position:absolute;z-index:9;top:52px;left:0;right:0;margin:0;padding:6px;list-style:none;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 14px 40px #0006;max-height:60vh;overflow:auto}.find ul:empty{display:none}
+.find li button{width:100%;min-height:48px;text-align:left;border:0;background:none;border-radius:8px;padding:6px 10px;line-height:1.25}.find li button:hover,.find li button:focus{background:var(--line)}.find small{display:block;color:var(--soft)}
+.play{height:46px;padding:0 22px;border:0;border-radius:12px;background:#0a1a33;color:#fff;font-weight:700}
+.map{position:relative;background:var(--sky);overflow:hidden}#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer;display:block}
+.zoom{position:absolute;right:14px;top:14px;display:grid;gap:8px}.zoom button,.chip{border:0;border-radius:12px;background:var(--bg);color:var(--ink);font-weight:700;box-shadow:0 2px 10px #0003}.zoom button{width:46px;height:46px;font-size:24px;line-height:1}
+.chips{position:absolute;left:14px;top:14px;display:flex;flex-wrap:wrap;gap:8px;max-width:calc(100% - 28px)}.chip{min-height:44px;padding:0 16px}
+#tip{position:absolute;pointer-events:none;background:#0a1a33;color:#fff;padding:6px 12px;border-radius:8px;font-weight:600;font-size:15px;transform:translate(-50%,-140%);white-space:nowrap}
+.panel{overflow:auto;padding:22px 22px 40px;overscroll-behavior:contain}
+@media(max-width:860px){.app{display:flex;flex-direction:column;height:auto;min-height:0}.top{flex-wrap:wrap;gap:10px 12px;padding:10px 16px}h1{flex:1}.find{order:3;flex:1 0 100%;max-width:none}.map{height:62vh;height:62svh;flex:none}.zoom{top:68px;display:flex}#cv{touch-action:pan-y}.panel{overflow:visible;padding:20px 16px 36px}}
+</style>
+<div class="app"><header class="top"><h1>Les cités de France</h1>
+<div class="find" role="search"><input id="rech" type="search" autocomplete="off" placeholder="Chercher une ville, une cité, un numéro" aria-label="Chercher une ville, une cité ou un département"><ul id="res"></ul></div>
+<button class="play" id="jouer">Jouer</button></header>
+<main class="map"><canvas id="cv" role="img" aria-label="Carte de France par département. Toutes les informations sont aussi dans la liste à côté de la carte."></canvas>
+<div class="chips"><button class="chip" id="fr">Toute la France</button><button class="chip" id="idf">Région parisienne</button></div>
+<div class="zoom"><button id="zp" aria-label="Zoomer">+</button><button id="zm" aria-label="Dézoomer">−</button></div><div id="tip" hidden></div></main>
+<style>
+.fil{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:12px;font-weight:600}.fil button{border:0;background:none;padding:8px 0;min-height:40px;color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:4px}.fil span{color:var(--soft);padding:0 4px}
+.panel h2{font-size:30px}.num{display:inline-block;background:var(--sun);color:#0a1a33;border-radius:8px;padding:2px 10px;margin-right:10px}
+.intro{margin:12px 0 18px;color:var(--soft)}.kv{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;margin:18px 0 22px}.kv b{display:block;font-size:23px;font-stretch:112%;font-weight:800;line-height:1.15}.kv span{color:var(--soft);font-size:15px}
+.panel h3{font-size:19px;margin:26px 0 8px}.ls{list-style:none;margin:0;padding:0}.ls button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:52px;padding:8px 4px;border:0;border-top:1px solid var(--line);background:none;text-align:left;line-height:1.25}.ls button:hover{background:light-dark(#eaf5ff,#17345c)}.ls b{font-weight:700}.ls small{display:block;color:var(--soft);font-size:14px}.ls i{font-style:normal;font-weight:800;min-width:34px;height:28px;border-radius:7px;display:grid;place-items:center;background:light-dark(#e2effc,#1c3d68);padding:0 6px;font-size:14px}.ls .r i,.ls i.r{background:var(--red);color:#1c0500}.ls em{font-style:normal;color:var(--soft);font-size:15px;white-space:nowrap}
+.st{background:var(--sun);color:#0a1a33;border-radius:14px;padding:16px 18px;margin:16px 0}.st h3{margin:0 0 6px;font-size:19px}.st a{color:#0a1a33;font-weight:600;font-size:14px}.st p+p{margin-top:8px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.tags span{background:light-dark(#e2effc,#1c3d68);border-radius:8px;padding:5px 11px;font-weight:600;font-size:15px}
+.go{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:10px;border:0;border-radius:12px;background:light-dark(#0a1a33,#fff);color:light-dark(#fff,#0a1a33);font-weight:700;text-decoration:none;padding:0 16px;text-align:center}.go.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.bar{height:12px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0 4px}.bar div{height:100%;background:var(--red);border-radius:9px}
+.rep{display:grid;gap:8px;margin:18px 0}.rep button{min-height:54px;border:2px solid var(--line);border-radius:12px;background:none;font-weight:700;padding:8px 14px;text-align:left}.rep button:hover:enabled{border-color:var(--blue)}.rep .ok{background:#18a558;border-color:#18a558;color:#001f0d}.rep .no{background:var(--red);border-color:var(--red);color:#1c0500}.rep button:disabled{cursor:default}
+.ask{font-size:24px;font-weight:800;font-stretch:112%;line-height:1.2;margin-top:10px}.fb{min-height:52px;font-weight:600;margin:10px 0}
+</style>
+<aside class="panel" id="pan" aria-live="polite"></aside></div>
+
+<style>
+.und{background:var(--red);color:#1a0600;padding:clamp(44px,7vw,90px) max(5vw,16px)}.in{max-width:1200px;margin:auto}.und h2,.mots h2{font-size:clamp(28px,4.6vw,50px);letter-spacing:-.02em;max-width:20ch}
+.frise{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 26px}.frise li{border-top:4px solid #1a0600;padding-top:12px}.frise b{display:block;font-size:34px;font-stretch:118%;font-weight:900;line-height:1.1;margin-bottom:6px}
+.mots{padding:clamp(44px,7vw,90px) max(5vw,16px)}.mots dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 34px;margin:32px 0 0}.mots dt{font-weight:800;font-size:20px;font-stretch:112%}.mots dd{margin:4px 0 0;color:var(--soft)}
+footer{background:#0a1a33;color:#c7d6ea;padding:30px max(5vw,16px);font-size:15px}footer p+p{margin-top:8px}footer a{color:#fff}
+@media(max-width:860px){.frise{grid-template-columns:1fr 1fr}.mots dl{grid-template-columns:1fr 1fr}}@media(max-width:520px){.frise,.mots dl{grid-template-columns:minmax(0,1fr)}.frise{gap:22px}}
+</style>
+<section class="und"><div class="in"><h2>Pourquoi a-t-on construit des cités ?</h2><ol class="frise">
+<li><b>1954</b>La France manque de logements. L'abbé Pierre lance un appel pour les mal-logés, et des familles vivent dans des bidonvilles.</li>
+<li><b>1958</b>L'État crée les ZUP, de grandes zones où l'on construit au moins 500 logements d'un coup, avec leurs équipements.</li>
+<li><b>1973</b>Une circulaire met fin à la construction des grandes barres et des tours.</li>
+<li><b>1983</b>Partis de Marseille, des jeunes, dont plusieurs des Minguettes, marchent jusqu'à Paris pour l'égalité et contre le racisme.</li>
+<li><b>2003</b>Une loi lance la rénovation urbaine : on démolit, on rénove et on reconstruit.</li>
+<li><b>2014</b>Une nouvelle loi définit les quartiers prioritaires, choisis selon les revenus de leurs habitants.</li>
+<li><b>2024</b>La carte est refaite dans l'Hexagone. L'outre-mer suit en 2025.</li>
+<li><b>Aujourd'hui</b>Environ 6 millions de personnes vivent dans ces quartiers. Leur nom dit où elles habitent, pas qui elles sont.</li>
+</ol></div></section>
+<section class="mots"><div class="in"><h2>Les mots pour comprendre</h2><dl>
+<div><dt>Cité</dt><dd>Un ensemble d'immeubles construits ensemble. Le mot désignait déjà la ville dans l'Antiquité.</dd></div>
+<div><dt>Quartier prioritaire</dt><dd>Un quartier que l'État aide davantage : école, emploi, logement. C'est la liste officielle utilisée ici.</dd></div>
+<div><dt>Grand ensemble</dt><dd>Des centaines ou des milliers de logements bâtis d'un seul projet, surtout entre 1955 et 1975.</dd></div>
+<div><dt>HLM</dt><dd>Habitation à loyer modéré : un logement dont le loyer est limité.</dd></div>
+<div><dt>Barre et tour</dt><dd>Une barre est un immeuble très long. Une tour est un immeuble très haut.</dd></div>
+<div><dt>Chef-lieu</dt><dd>La ville où se trouve la préfecture, qui représente l'État dans le département.</dd></div>
+</dl></div></section>
+<footer><div class="in"><p>Quartiers : liste officielle des quartiers prioritaires de la politique de la ville 2024 (ANCT), habitants d'après l'Insee, reprises d'un fichier public. Toutes les cités connues n'y figurent pas, et certains quartiers réunissent plusieurs cités. À Mayotte, chaque commune entière est désormais prioritaire : la liste montre les villages du classement 2024.</p><p>Contours : france-geojson (IGN, Insee) et découpage administratif Etalab, simplifiés pour l'affichage. Les territoires d'outre-mer ne sont pas à l'échelle.</p></div></footer>
+<script src="data.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),E=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),N=n=>Math.round(n).toLocaleString('fr-FR')
+const {D,C,Q}=DATA,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,DI={}
+const pl=(n,s,p)=>N(n)+' '+(n>1?p||s+'s':s),sans=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/œ/g,'oe').replace(/[^a-z0-9]+/g,' ').trim(),slug=s=>sans(s).replace(/ /g,'-')
+/* ---- origine des noms ---- */
+const OR={'01':'la rivière Ain','02':'la rivière Aisne','03':'la rivière Allier','04':'sa situation dans les Alpes, côté Provence','05':'les hautes montagnes des Alpes','06':'les Alpes qui descendent jusqu\'à la mer','07':'la rivière Ardèche','08':'le massif de l\'Ardenne','09':'la rivière Ariège','10':'la rivière Aube','11':'le fleuve Aude','12':'la rivière Aveyron','13':'l\'embouchure du Rhône','14':'des rochers de la côte normande','15':'les monts du Cantal, un ancien volcan','16':'le fleuve Charente','17':'l\'embouchure de la Charente','18':'la rivière Cher','19':'la rivière Corrèze','21':'la « côte d\'or », ses coteaux de vignes dorés en automne','22':'ses côtes, au nord de la Bretagne','23':'la rivière Creuse','24':'la rivière Dordogne','25':'la rivière Doubs','26':'la rivière Drôme','27':'la rivière Eure','28':'les rivières Eure et Loir','29':'le « bout de la terre », à l\'ouest','2A':'le sud de l\'île de Corse','2B':'le nord de l\'île de Corse','30':'la rivière Gard, ou Gardon','31':'le cours supérieur de la Garonne','32':'la rivière Gers','33':'l\'estuaire de la Gironde','34':'le fleuve Hérault','35':'les rivières Ille et Vilaine','36':'la rivière Indre','37':'les rivières Indre et Loire','38':'la rivière Isère','39':'le massif du Jura','40':'ses landes, aujourd\'hui couvertes de pins','41':'les rivières Loir et Cher','42':'le fleuve Loire','43':'le cours supérieur de la Loire','44':'l\'embouchure de la Loire','45':'la rivière Loiret','46':'la rivière Lot','47':'les rivières Lot et Garonne','48':'le mont Lozère','49':'les rivières Maine et Loire','50':'la mer de la Manche','51':'la rivière Marne','52':'le cours supérieur de la Marne','53':'la rivière Mayenne','54':'les rivières Meurthe et Moselle','55':'le fleuve Meuse','56':'le golfe du Morbihan, « petite mer » en breton','57':'la rivière Moselle','58':'la rivière Nièvre','59':'sa position, tout au nord','60':'la rivière Oise','61':'le fleuve Orne','62':'le détroit du Pas de Calais','63':'le puy de Dôme, un volcan endormi','64':'les Pyrénées, côté Atlantique','65':'les hautes montagnes des Pyrénées','66':'l\'est de la chaîne des Pyrénées','67':'le nord de l\'Alsace, en aval du Rhin','68':'le sud de l\'Alsace, en amont du Rhin','69':'le fleuve Rhône','70':'le cours supérieur de la Saône','71':'les rivières Saône et Loire','72':'la rivière Sarthe','73':'l\'ancien duché de Savoie','74':'les hautes montagnes de la Savoie','75':'les Parisii, un peuple gaulois','76':'la Seine, qui rejoint ici la mer','77':'les rivières Seine et Marne','78':'une ancienne forêt, la forêt d\'Yveline','79':'deux rivières : la Sèvre Nantaise et la Sèvre Niortaise','80':'le fleuve Somme','81':'la rivière Tarn','82':'les rivières Tarn et Garonne','83':'le fleuve Var, qui ne le traverse plus aujourd\'hui','84':'la Fontaine de Vaucluse, « vallée close »','85':'la rivière Vendée','86':'la rivière Vienne','87':'le cours supérieur de la Vienne','88':'le massif des Vosges','89':'la rivière Yonne','90':'la ville de Belfort et ses environs','91':'la rivière Essonne','92':'les collines qui dominent la Seine','93':'la Seine et la ville de Saint-Denis','94':'la vallée de la Marne','95':'la vallée de l\'Oise','971':'un monastère espagnol, Guadalupe, choisi par Christophe Colomb','974':'une réunion d\'hommes, pendant la Révolution française'}
+/* ---- histoires vérifiées : code du quartier, ville, titre, texte, source ---- */
+const H=[['QN09303M','Montfermeil','La cité des Bosquets','Elle est dessinée par Bernard Zehrfuss, l\'un des architectes du CNIT de La Défense. Les premiers habitants arrivent en 1965, près de la forêt de Bondy. Elle comptait 1 534 logements. Presque toutes les barres ont été démolies ou remplacées depuis 1994.','https://www.pss-archi.eu/immeubles/FR-93047-44738.html'],
+['QN09328M','La Courneuve','La cité des 4000','Son nom vient du nombre de logements prévus : 4 000. La barre Debussy est démolie en 1986, la barre Renoir en 2000 et la barre Balzac en 2011. Elle fait partie de ce grand quartier, partagé entre plusieurs villes.','https://www.pss-archi.eu/immeubles/FR-93027-4095.html'],
+['QN09314M','Bobigny','La cité de l\'Abreuvoir','Ici, les tours sont rondes et les immeubles font des courbes. L\'architecte Émile Aillaud voulait éviter les lignes droites et la monotonie.','https://www.actu-juridique.fr/administratif/urbanisme-construction/tours-nuages-une-rehabilitation-symbolique/'],
+['QN09314M','Bondy','La ville où a grandi Kylian Mbappé','Le champion du monde 2018 a grandi à Bondy. Il s\'est entraîné à l\'AS Bondy jusqu\'à son départ pour Clairefontaine, à 13 ans.','https://www.tendanceouest.com/actualite-281069-mondial-2018-a-bondy-ville-natale-de-mbappe-kylian-est-sur-toutes-les-levres'],
+['QN09310M','Pantin','Le serpentin des Courtillières','Un long immeuble ondule comme un serpent autour d\'un parc. C\'est une idée de l\'architecte Émile Aillaud, à la fin des années 1950.','https://www.universalis.fr/encyclopedie/emile-aillaud/'],
+['QN09206M','Nanterre','Les tours Nuages','Dix-huit tours aux formes arrondies, décorées de mosaïques de nuages et percées de fenêtres en forme de gouttes ou de feuilles. Émile Aillaud les a imaginées dans les années 1970, avec l\'artiste Fabio Rieti.','https://www.greyscape.com/nanterres-tours-nuages-the-cloud-towers/'],
+['QN09125M','Grigny','La Grande Borne','Émile Aillaud l\'a construite à partir de la fin des années 1960, avec des immeubles en courbes et des places toutes différentes, pleines de surprises.','https://www.universalis.fr/encyclopedie/emile-aillaud/'],
+['QN07810M','Chanteloup-les-Vignes','La Noé, décor de cinéma','Le film « La Haine » de Mathieu Kassovitz, sorti en 1995, a été tourné ici. Sur les murs, on voit les portraits des poètes Rimbaud et Baudelaire.','https://www.konbini.com/popculture/les-photos-de-tournage-du-film-la-haine-font-lobjet-dun-beau-livre/'],
+['QN01354M','Marseille','La Castellane','Zinédine Zidane a grandi dans cette cité du nord de Marseille. Son ancien immeuble, le bâtiment G, a été démoli en 2016 pour rénover le quartier.','https://www.si.com/soccer/2016/05/11/ap-eu-france-zidanes-home'],
+['QN06913M','Vénissieux','Les Minguettes','En 1983, des jeunes du quartier sont à l\'origine de la Marche pour l\'égalité et contre le racisme. Partie de Marseille le 15 octobre, elle arrive à Paris le 3 décembre.','https://fresques.ina.fr/sudorama/fiche-media/00000000269/l-arrivee-de-la-marche-pour-l-egalite-et-contre-le-racisme-a-paris.html'],
+['QN06934M','Lyon','La Duchère','Construite sur des terres agricoles à partir de 1958, elle accueille notamment des familles rapatriées d\'Algérie. Sa tour panoramique est toujours là, mais ses trois plus grandes barres ont disparu.','https://www.lyon.fr/actions-et-projets/les-projets-urbains/la-duchere'],
+['QN03107M','Toulouse','Le Mirail','Une ville nouvelle prévue pour 100 000 habitants ! En 1962, l\'équipe Candilis, Josic et Woods gagne le concours, avec des dalles surélevées pour les piétons. Une partie seulement a été construite.','https://www.pss-archi.eu/forum/viewtopic.php?pid=195970'],
+['QN03405M','Montpellier','La Mosson, ou La Paillade','Les premiers habitants arrivent en 1967. En 1974, le club du quartier fusionne avec un autre : c\'est l\'ancêtre du Montpellier Hérault. Les supporters l\'appellent toujours « La Paillade ».','https://www.montpellier-france.com/stay/leisure-and-activities/all-leisure-and-activities/stade-de-la-mosson-montpellier-en-6097113/'],
+['QN06710I','Strasbourg','Hautepierre, le nid d\'abeilles','Vu du ciel, le quartier est fait d\'hexagones appelés « mailles ». Chacune porte un prénom féminin : Catherine, Karine, Jacqueline, Brigitte, Éléonore.','https://www.strasbourg.eu/pru-hautepierre'],
+['QN03807M','Grenoble','La Villeneuve','Un quartier rêvé dans les années 1970 : des immeubles en serpent, l\'Arlequin, autour d\'un parc de 14 hectares réservé aux piétons.','https://grenoble.fr/uploads/Presse/pse_fichier/a4/2110_250_CP-Lac-baignable-VN-Avis-favorable-du-CE_compressed-1.pdf'],
+['QN05415M','Nancy','Les barres géantes du Haut-du-Lièvre','Le Cèdre bleu mesurait environ 400 mètres de long, pour 917 logements. Sa voisine, le Tilleul argenté, 300 mètres. On les découpe aujourd\'hui en immeubles plus petits.','https://recherche-archives.nancy.fr/printDoc/FRAC054395_22Fi_de-32'],
+['QN04223N','Firminy','Firminy-Vert et Le Corbusier','Le célèbre architecte Le Corbusier a travaillé pour ce quartier. Sa Maison de la culture est inscrite au patrimoine mondial de l\'Unesco depuis 2016.','https://www.france.fr/fr/article/visitez-site-corbusier-firminy/'],
+['QN05703M','Forbach','La cité du Wiesberg','Encore une œuvre d\'Émile Aillaud, commencée en 1959, à quelques kilomètres de l\'Allemagne.','https://wikipedia.com/wiki/Emile_Aillaud'],
+['QN97458M','Saint-Denis','Le Chaudron et son zoo','Ce quartier de La Réunion a eu son propre zoo, de 1976 à 2006.','https://dumas.ccsd.cnrs.fr/dumas-03433909v1/document']]
+/* ---- préparation ---- */
+D.forEach((d,i)=>{DI[d.c]=i;d.v=[]});C.forEach((c,i)=>{D[DI[c.d]].v.push(i);c.i=i})
+D.forEach(d=>{const s=new Set(d.v.flatMap(i=>C[i].q));d.nq=s.size;d.hq=[...s].reduce((a,i)=>a+Q[i].p,0);d.v.sort((a,b)=>C[a].n.localeCompare(C[b].n,'fr'))})
+C.forEach(c=>c.q.sort((a,b)=>Q[a].n.localeCompare(Q[b].n,'fr',{numeric:true})))
+Q.forEach((q,i)=>{q.c=[];q.i=i});C.forEach((c,i)=>c.q.forEach(k=>Q[k].c.push(i)))
+const QK={};Q.forEach((q,i)=>QK[q.k]=i)
+H.forEach(h=>{h.q=QK[h[0]];h.c=C.findIndex(c=>c.n===h[1]&&c.q.includes(h.q));if(h.c<0)console.error('histoire',h[1])})
+const shape=o=>{if(o.P)return o;const P=new Path2D();let a=1e9,b=1e9,c=-1e9,d=-1e9
+if(!o.g||!o.g.length){if(o.x&&o.x.length)[a,b,c,d]=[o.x[0],o.x[1],o.x[0]+o.x[2],o.x[1]+o.x[3]]}
+for(const r of o.g||[]){let x=0,y=0;for(let i=0;i<r.length;i+=2){x+=r[i];y+=r[i+1];const X=x/1e4,Y=y/1e4;i?P.lineTo(X,Y):P.moveTo(X,Y);if(X<a)a=X;if(X>c)c=X;if(Y<b)b=Y;if(Y>d)d=Y}P.closePath()}
+o.P=P;o.B=[a,b,c,d];return o}
+D.forEach(shape);D.forEach(d=>{d.X=(d.B[0]+d.B[2])/2;d.Y=(d.B[1]+d.B[3])/2})
+const cBox=c=>{shape(c);let b=c.g?c.B.slice():[1e9,1e9,-1e9,-1e9];for(const k of c.q){const q=Q[k];if(!q.g)continue;shape(q);if(!c.g||(q.c.length<2))b=[Math.min(b[0],q.B[0]),Math.min(b[1],q.B[1]),Math.max(b[2],q.B[2]),Math.max(b[3],q.B[3])]}return b}
+const FR=[-26,-4,1148,1070],PC=['75','92','93','94'],IDF=PC.map(k=>D[DI[k]].B).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])])
+/* ---- carte ---- */
+const cv=$('cv'),g=cv.getContext('2d');let W=0,Hh=0,R=1,V=null,anim=0,sel={},jeu=null,hov=null,col={},mark={}
+const small=()=>innerWidth<861
+const fit=(b,m=1)=>{const top=64,pad=small()?14:34,w=W-2*pad,h=Hh-top-pad,k=Math.min(w/(b[2]-b[0]),h/(b[3]-b[1]))*m;return{k,x:(b[0]+b[2])/2,y:(b[1]+b[3])/2-(top-pad)/2/k}}
+const css=()=>{const s=getComputedStyle(document.body),t=document.createElement('i');document.body.append(t);for(const[k,v]of Object.entries({land:'var(--land)',ink:'var(--ink)',sky:'var(--sky)',bg:'var(--bg)',l1:'light-dark(#d3e8ff,#2b5a94)',l2:'light-dark(#8fbdf7,#3f7cc7)',l3:'light-dark(#3f83ea,#6aa8f5)',l4:'light-dark(#0f4cc4,#a8d0ff)',mut:'light-dark(#d9ecfa,#12305a)',city:'light-dark(#ffe98a,#4f86c6)',cit:'light-dark(#ffe98a,#d8c06a)',box:'light-dark(#a9dfff,#102a4e)'})){t.style.color=v;col[k]=getComputedStyle(t).color}t.remove()}
+const ton=n=>n<6?col.l1:n<15?col.l2:n<30?col.l3:col.l4
+const pt=(x,y)=>[(x-V.x)*V.k+W/2,(y-V.y)*V.k+Hh/2],inv=(x,y)=>[(x-W/2)/V.k+V.x,(y-Hh/2)/V.k+V.y]
+let pend=0;const draw=()=>{if(!pend)pend=requestAnimationFrame(()=>{pend=0;peindre()})}
+const texte=(t,x,y,s,o={})=>{g.font=`${o.w||700} ${s}px Archivo,system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=o.h||4;g.strokeStyle=o.b||col.bg;g.strokeText(t,x,y);g.fillStyle=o.c||col.ink;g.fillText(t,x,y)}
+const visible=b=>{const[x0,y0]=pt(b[0],b[1]),[x1,y1]=pt(b[2],b[3]);return x1>0&&x0<W&&y1>0&&y0<Hh}
+const peindre=()=>{if(!V||!W)return;g.setTransform(R,0,0,R,0,0);g.fillStyle=col.sky;g.fillRect(0,0,W,Hh)
+const T=()=>g.setTransform(R*V.k,0,0,R*V.k,R*(W/2-V.x*V.k),R*(Hh/2-V.y*V.k)),px=1/V.k,sd=sel.d!==undefined?D[sel.d]:null,sc=sel.c!==undefined?C[sel.c]:null
+T();for(const d of D)if(d.x&&visible([d.x[0],d.x[1],d.x[0]+d.x[2],d.x[1]+d.x[3]])){g.fillStyle=col.box;g.beginPath();g.roundRect(d.x[0],d.x[1],d.x[2],d.x[3],8);g.fill()}
+D.forEach((d,i)=>{if(!d.g||!d.g.length||!visible(d.B))return;const m=mark[i];g.fillStyle=m==='ok'?'#18a558':m==='no'?'#ff4b2b':jeu?(hov===i?'#ffd400':col.land):sd?(sd===d?col.land:col.mut):hov===i?'#ffd400':ton(d.nq);g.fill(d.P,'evenodd');if(sc&&!jeu){g.lineWidth=.2*(d.x?.1:1);g.lineJoin='round';g.strokeStyle=g.fillStyle;g.stroke(d.P);return}g.lineWidth=(sd===d&&!sc?2.5:.9)*px;g.strokeStyle=sd===d&&!sc?col.ink:col.sky;g.stroke(d.P)})
+if(sd&&!jeu){for(const i of sd.v){const c=shape(C[i]);if(!c.g)continue;const on=sc===c;if(!visible(c.B))continue;g.fillStyle=on?col.cit:sc?col.l1:hov==='c'+i?'#ffd400':col.city;g.globalAlpha=sc&&!on?.5:1;g.fill(c.P,'evenodd');g.globalAlpha=1;g.lineWidth=(on?2.5:1)*px;g.strokeStyle=on?'#0a1a33':col.ink;g.stroke(c.P)}
+const L=sc?new Set(sc.q):new Set(sd.v.flatMap(i=>C[i].q));if(sc||V.k>sd.kq)for(const i of L){const q=Q[i];if(!q.g)continue;shape(q);if(!visible(q.B))continue;g.fillStyle=sel.q===i?'#ffd400':'#ff4b2b';g.fill(q.P,'evenodd');g.lineWidth=(sel.q===i?3:hov==='q'+i?2.5:1)*px;g.strokeStyle='#0a1a33';g.stroke(q.P)}}
+g.setTransform(R,0,0,R,0,0)
+const pris=[],place=(x,y,w,h)=>{if(x-w/2<2||x+w/2>W-2||y-h/2<2||y+h/2>Hh-2)return 0;for(const p of pris)if(Math.abs(p[0]-x)<(p[2]+w)/2&&Math.abs(p[1]-y)<(p[3]+h)/2)return 0;pris.push([x,y,w,h]);return 1}
+if(!sd||jeu){for(const d of D){const small=d.x;if(small){const[x,y]=pt(d.x[0]+d.x[2]/2,d.x[1]+d.x[3]-9);if(!d.g||!d.g.length)for(const i of d.v){const[a,b]=pt(C[i].x,C[i].y);g.beginPath();g.arc(a,b,V.k>.75?4:3,0,7);g.fillStyle='#ff4b2b';g.fill()}if(V.k*d.x[2]>58&&(!jeu||mark[DI[d.c]]))texte(V.k>.75?d.n:d.c,x,y,V.k>.75?12:11,{b:col.box});else if(!jeu)texte(d.c,x,y,10,{b:col.box,h:3})}else if(!jeu||mark[DI[d.c]]){const w=(d.B[2]-d.B[0])*V.k;if(w<24&&!mark[DI[d.c]])continue;const[x,y]=pt(d.X,d.Y),nom=w>120&&!jeu;const dark=!jeu&&d.nq>=15;if(place(x,y,nom?d.n.length*8:20,16)){texte(nom?d.n:d.c,x,y,nom?15:Math.min(15,Math.max(10,w/3.4)),{h:0.01,c:dark?col.bg:col.ink})}}}}
+else if(!sc){const o=sd.v.slice().sort((a,b)=>C[b].q.length-C[a].q.length||C[b].p-C[a].p);for(const i of o){const c=C[i],[x,y]=pt(c.x,c.y);if(x<-20||x>W+20||y<-20||y>Hh+20)continue;const n=c.q.length,r=Math.min(17,9+n*.6);g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=hov==='c'+i?'#ffd400':'#ff4b2b';g.fill();g.lineWidth=2;g.strokeStyle=col.bg;g.stroke();g.font='800 12px Archivo,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#1c0500';g.fillText(n,x,y+.5);pris.push([x,y,r*2,r*2])}
+for(const i of o){const c=C[i],[x,y]=pt(c.x,c.y),r=Math.min(17,9+c.q.length*.6);g.font='700 14px Archivo,sans-serif';const w=g.measureText(c.n).width+8;if(place(x,y+r+10,w,16))texte(c.n,x,y+r+10,14);else if(place(x,y-r-10,w,16))texte(c.n,x,y-r-10,14)}}
+else{sc.q.forEach((i,n)=>{const q=Q[i];if(!q.g)return;const[x,y]=pt((q.B[0]+q.B[2])/2,(q.B[1]+q.B[3])/2);g.beginPath();g.arc(x,y,12,0,7);g.fillStyle=sel.q===i?'#0a1a33':'#fff';g.fill();g.lineWidth=2;g.strokeStyle='#0a1a33';g.stroke();g.font='800 13px Archivo,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=sel.q===i?'#fff':'#0a1a33';g.fillText(n+1,x,y+.5)})}}
+const vers=(t,ms=800)=>{cancelAnimationFrame(anim);if(calm||!V){V=t;draw();return}const a={...V},s=performance.now(),l0=Math.log(a.k),l1=Math.log(t.k);const f=n=>{const u=Math.min(1,Math.max(0,(n-s)/ms)),e=u<.5?4*u*u*u:1-(-2*u+2)**3/2,k=Math.exp(l0+(l1-l0)*e);let p=e;if(Math.abs(l1-l0)>.05)p=(1/a.k-1/k)/(1/a.k-1/t.k);V={k,x:a.x+(t.x-a.x)*p,y:a.y+(t.y-a.y)*p};draw();if(u<1)anim=requestAnimationFrame(f);else V=t};anim=requestAnimationFrame(f)}
+const cible=()=>{if(sel.c!==undefined){const c=C[sel.c];if(sel.q!==undefined&&Q[sel.q].g){const b=shape(Q[sel.q]).B,m=Math.max(b[2]-b[0],b[3]-b[1])*.9;return fit([b[0]-m,b[1]-m,b[2]+m,b[3]+m])}return fit(cBox(c),.92)}if(sel.d!==undefined)return fit(D[sel.d].B,.94);return fit(FR)}
+const taille=()=>{const r=cv.parentNode.getBoundingClientRect(),first=!W;if(!r.width)return;R=Math.min(devicePixelRatio||1,2);if(Math.abs(r.width-W)<1&&Math.abs(r.height-Hh)<1)return;W=r.width;Hh=r.height;cv.width=W*R;cv.height=Hh*R;D.forEach(d=>d.kq=fit(d.B).k*2.2);if(first&&V)return;V=jeu?fit(FR):cible();peindre()}
+/* ---- sélection ---- */
+let vus=new Set();try{vus=new Set(JSON.parse(localStorage.getItem('cites-vus')||'[]'))}catch{}
+const garde=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},lit=k=>{try{return JSON.parse(localStorage.getItem(k))||0}catch{return 0}}
+const aller=(s,o={})=>{jeu=null;mark={};hov=null;$('tip').hidden=true;sel=s;if(s.d!==undefined){vus.add(D[s.d].c);garde('cites-vus',[...vus])}
+if(W)vers(cible());panneau();if(!o.h){const h=s.d===undefined?'':D[s.d].c.toLowerCase()+(s.c!==undefined?'-'+slug(C[s.c].n):'');try{history.replaceState(null,'','#'+(h||'france'))}catch{}}
+$('pan').scrollTop=0;if(o.haut&&small())document.querySelector('.app').scrollIntoView({block:'start'})}
+const hash=()=>{const h=location.hash.slice(1),m=h.match(/^(2[ab]|\d{2,3})(?:-(.+))?$/i);if(!m)return{};const d=DI[m[1].toUpperCase()];if(d===undefined)return{};const c=m[2]?D[d].v.find(i=>slug(C[i].n)===m[2]):undefined;return c===undefined?{d}:{d,c}}
+/* ---- panneau ---- */
+const fil=()=>{let h='<div class="fil"><button data-a="fr">France</button>';if(sel.d!==undefined&&sel.c!==undefined)h+=`<span>›</span><button data-d="${sel.d}">${E(D[sel.d].n)}</button>`;if(sel.q!==undefined)h+=`<span>›</span><button data-c="${sel.c}">${E(C[sel.c].n)}</button>`;return h+'</div>'}
+const carte=h=>`<div class="st"><h3>${E(h[2])}</h3><p>${E(h[3])}</p><p><a href="${E(h[4])}" target="_blank" rel="noopener">Lire la source</a></p></div>`
+const surTotal=101
+const panneau=()=>{let h='';const p=$('pan')
+if(sel.q!==undefined){const q=Q[sel.q],c=C[sel.c],a=q.n.split(/ [-–] /),aut=q.c.filter(i=>i!==sel.c)
+h=fil()+`<h2>${E(q.n)}</h2><p class="intro">${E(c.n)}${q.a&&/\d/.test(q.a)?', '+E(q.a)+' arrondissement':''}, ${E(D[DI[c.d]].n)}</p>`
+if(a.length>1)h+=`<p>Ce quartier réunit plusieurs cités ou secteurs :</p><div class="tags">${a.map(x=>`<span>${E(x)}</span>`).join('')}</div>`
+h+=`<div class="kv">${q.p?`<div><b>${N(q.p)}</b><span>habitants</span></div>`:''}${q.s?`<div><b>${q.s<100?q.s+' ha':(q.s/100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km²'}</b><span>soit environ ${pl(Math.max(1,q.s/.7),'terrain')} de football</span></div>`:''}${q.j?`<div><b>${q.j} %</b><span>ont moins de 25 ans</span></div>`:''}</div>`
+h+=H.filter(x=>x.q===sel.q).sort((x,y)=>(y.c===sel.c)-(x.c===sel.c)).map(carte).join('')
+if(aut.length)h+=`<p>Il s'étend aussi sur ${aut.map(i=>E(C[i].n)).join(', ')}.</p>`
+h+=`<a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a[0]+', '+c.n+', France')}">Voir les rues sur Google Maps</a><button class="go alt" data-c="${sel.c}">Revenir à ${E(c.n)}</button>`}
+else if(sel.c!==undefined){const c=C[sel.c],s=c.q.reduce((a,i)=>a+Q[i].p,0),d=D[DI[c.d]]
+h=fil()+`<h2>${E(c.n)}</h2><p class="intro">${c.p?pl(c.p,'habitant')+' dans la ville. ':''}${pl(c.q.length,'quartier prioritaire','quartiers prioritaires')}${s?', où vivent '+N(s)+' personnes'+(c.q.some(i=>Q[i].c.length>1)?' en comptant les villes voisines qui partagent un quartier':''):''}.</p>`
+h+=H.filter(x=>x.c===sel.c).map(carte).join('')
+h+=`<h3>Ses cités et quartiers</h3><ul class="ls">${c.q.map((i,n)=>`<li><button data-q="${i}"><i class="r">${n+1}</i><span><b>${E(Q[i].n)}</b>${Q[i].a&&/\d/.test(Q[i].a)?`<small>${E(Q[i].a)} arrondissement</small>`:''}</span><em>${Q[i].p?N(Q[i].p)+' hab.':''}</em></button></li>`).join('')}</ul>`
+h+=`<a class="go alt" target="_blank" rel="noopener" href="https://fr.wikipedia.org/w/index.php?search=${encodeURIComponent(c.n+' '+d.n)}">Lire sur Wikipédia</a>`}
+else if(sel.d!==undefined){const d=D[sel.d],hs=H.filter(x=>C[x.c]&&C[x.c].d===d.c)
+h=fil()+`<h2><span class="num">${E(d.c)}</span>${E(d.n)}</h2><p class="intro">${E(d.r===d.n?'Outre-mer':d.r)}.${OR[d.c]?' Son nom vient de : '+E(OR[d.c])+'.':''}</p><div class="kv"><div><b>${E(d.k)}</b><span>${d.x&&!d.p?'ville principale':'chef-lieu'}</span></div>${d.p?`<div><b>${N(d.p)}</b><span>habitants</span></div><div><b>${N(d.m)}</b><span>${d.m>1?'communes':'commune'}</span></div>`:''}<div><b>${d.nq}</b><span>${d.nq>1?'quartiers prioritaires':'quartier prioritaire'}</span></div></div>`
+h+=`<h3>Choisis une ville</h3><ul class="ls">${d.v.map(i=>`<li><button data-c="${i}"><i class="r">${C[i].q.length}</i><span><b>${E(C[i].n)}</b>${hs.some(x=>x.c===i)?'<small>Une histoire à lire</small>':''}</span><em>${C[i].p?N(C[i].p)+' hab.':''}</em></button></li>`).join('')}</ul>`}
+else{const n=[...vus].filter(k=>D[DI[k]]&&D[DI[k]].p).length
+h=`<h2>Touche un département</h2><p class="intro">Puis une ville, et découvre ses cités : leur nom, leur forme, leurs habitants et leur histoire.</p><div class="kv"><div><b>${N(Q.length)}</b><span>quartiers à explorer</span></div><div><b>${C.length}</b><span>villes</span></div></div><b>${pl(n,'département exploré','départements explorés')} sur ${surTotal}</b><div class="bar"><div style="width:${100*n/surTotal}%"></div></div>
+<h3>Des cités qui ont une histoire</h3><ul class="ls">${H.map((x,i)=>`<li><button data-h="${i}"><i>${E(C[x.c].d)}</i><span><b>${E(x[2])}</b><small>${E(x[1])}</small></span></button></li>`).join('')}</ul><h3>Tous les départements</h3><ul class="ls">${D.map((d,i)=>`<li><button data-d="${i}"><i>${E(d.c)}</i><span><b>${E(d.n)}</b></span><em>${pl(d.nq,'quartier')}</em></button></li>`).join('')}</ul>`}
+p.innerHTML=h}
+/* ---- jeux ---- */
+const alea=a=>a[Math.random()*a.length|0],mel=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a},DV=D.map((d,i)=>i).filter(i=>D[i].p)
+const JX={carte:['Trouve-le sur la carte','Un département, une carte sans noms. À toi de toucher le bon.'],ville:['Quelle ville ?','Un nom de cité, quatre villes possibles.'],num:['Numéros et chefs-lieux','93, c\'est quoi ? Et le chef-lieu du Finistère ?']}
+const menu=()=>{sel={};mark={};jeu=null;$('pan').innerHTML=`<div class="fil"><button data-a="fr">Revenir à la carte</button></div><h2>À quoi on joue ?</h2><p class="intro">Dix questions par partie.</p>${Object.entries(JX).map(([k,v])=>`<div style="margin-bottom:20px"><h3 style="margin-top:0">${v[0]}</h3><p>${v[1]}${lit('cites-'+k)?` Ton record : ${lit('cites-'+k)} sur 10.`:''}</p><button class="go" data-j="${k}">Commencer</button></div>`).join('')}`;$('pan').scrollTop=0;if(W)vers(fit(FR));voir()}
+const voir=()=>{if(small())$('pan').scrollIntoView({block:'start'})}
+const QV=Q.filter(q=>q.p>2500&&q.c.length===1&&!/centre|gare|^quartier|prioritaire/i.test(q.n)&&!sans(q.n).includes(sans(C[q.c[0]].n).split(' ')[0])).map(q=>q.i),NQ={};Q.forEach(q=>{const k=sans(q.n);(NQ[k]=NQ[k]||new Set());q.c.forEach(c=>NQ[k].add(c))})
+const lancer=k=>{jeu={k,n:0,s:0,deja:new Set()};sel={};suite()}
+const suite=()=>{const j=jeu;mark={};hov=null;j.fini=false;if(j.n===10)return bilan();j.n++;let r
+if(j.k==='carte'){do r=alea(DV);while(j.deja.has(r));j.r=r;j.q=`Trouve ce département : ${D[r].n}`;j.o=null;vers(fit(FR),500)}
+else if(j.k==='ville'){do r=alea(QV);while(j.deja.has(r));const c=Q[r].c[0],k=sans(Q[r].n),big=C.filter(x=>x.q.length>2&&x.i!==c&&!NQ[k].has(x.i));j.r=c;j.qi=r;j.q=`Dans quelle ville se trouve « ${Q[r].n} » ?`;j.o=mel([c,...mel(big).slice(0,3).map(x=>x.i)]).map(i=>[i,`${C[i].n} (${C[i].d})`])}
+else{do r=alea(DV);while(j.deja.has(r));j.r=r;const f=mel(DV.filter(x=>x!==r)).slice(0,3),t=Math.random()*3|0,l=mel([r,...f]);if(t===0){j.q=`Quel département porte le numéro ${D[r].c} ?`;j.o=l.map(i=>[i,D[i].n])}else if(t===1&&D[r].n!==D[r].k){j.q=`Quel est le chef-lieu de ce département : ${D[r].n} ?`;j.o=l.map(i=>[i,D[i].k])}else{j.q=`${D[r].k} est le chef-lieu de quel département ?`;j.o=l.map(i=>[i,D[i].n])}}
+j.deja.add(r);j.f='';poser();draw();if(j.n===1&&small()){j.k==='carte'?document.querySelector('.app').scrollIntoView({block:'start'}):voir()}}
+const poser=(ch)=>{const j=jeu;$('pan').innerHTML=`<div class="fil"><button data-a="fr">Quitter le jeu</button></div><b>Question ${j.n} sur 10, ${pl(j.s,'point')}</b><div class="bar"><div style="width:${j.n*10}%"></div></div><p class="ask">${E(j.q)}</p>${j.o?`<div class="rep">${j.o.map(([i,t])=>`<button data-r="${i}" ${j.fini?'disabled':''} class="${j.fini?i===j.r?'ok':i===ch?'no':'':''}">${E(t)}</button>`).join('')}</div>`:''}<p class="fb">${E(j.f||(j.o?'':'Touche la carte. Tu peux zoomer.'))}</p>${j.fini?`<button class="go" data-a="suite">${j.n===10?'Voir mon score':'Question suivante'}</button>`:''}`
+$('tip').hidden=true;if(j.k==='carte'&&small()){const t=$('tip');t.textContent=j.fini?j.f.split('.')[0]:j.q;t.hidden=false;t.style.left='50%';t.style.top='172px'}}
+const repond=i=>{const j=jeu;if(!j||j.fini)return;j.fini=true;const ok=i===j.r;if(ok)j.s++
+if(j.k==='ville'){const c=C[j.r];j.f=(ok?'Bravo ! ':'Raté. ')+`« ${Q[j.qi].n} » est à ${c.n}, dans le département ${D[DI[c.d]].n} (${c.d}).`;mark[DI[c.d]]='ok'}
+else{const d=D[j.r];mark[j.r]='ok';if(!ok&&j.k==='carte')mark[i]='no';j.f=(ok?'Bravo ! ':j.k==='carte'?`Raté, c'était ${D[i].n}. `:'Raté. ')+`${d.n}, numéro ${d.c}, chef-lieu ${d.k}.`+(OR[d.c]?` Son nom vient de : ${OR[d.c]}.`:'')}
+poser(i);draw()}
+const bilan=()=>{const{k,s}=jeu,b=lit('cites-'+k);if(s>b)garde('cites-'+k,s);jeu=null;mark={};draw();$('tip').hidden=true
+$('pan').innerHTML=`<div class="fil"><button data-a="fr">Revenir à la carte</button></div><h2>${s} sur 10</h2><p class="intro">${s>b&&b?'Nouveau record ! ':''}${s>8?'Un vrai champion de la géographie.':s>5?'Très bien joué, tu connais déjà beaucoup de choses.':'Explore la carte, puis retente ta chance.'}</p><button class="go" data-j="${k}">Rejouer</button><button class="go alt" data-a="menu">Changer de jeu</button>`;voir()}
+$('pan').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset
+if(t.a==='fr')aller({},{haut:1});else if(t.a==='suite')suite();else if(t.a==='menu')menu();else if(t.j)lancer(t.j);else if(t.r!==undefined)repond(+t.r)
+else if(t.h!==undefined){const x=H[t.h];aller({d:DI[C[x.c].d],c:x.c,q:x.q},{haut:1})}else if(t.d!==undefined)aller({d:+t.d},{haut:1});else if(t.c!==undefined)aller({d:DI[C[t.c].d],c:+t.c},{haut:1});else if(t.q!==undefined)aller({...sel,q:+t.q},{haut:1})}
+$('jouer').onclick=menu;$('fr').onclick=()=>{if(jeu)vers(fit(FR));else aller({})};$('idf').onclick=()=>{if(!jeu)aller({});vers(fit(IDF,.9))}
+/* ---- toucher, glisser, pincer ---- */
+const zoomer=(f,x=W/2,y=Hh/2)=>{cancelAnimationFrame(anim);const m=fit(FR).k*.8,k=Math.min(400,Math.max(m,V.k*f)),[a,b]=inv(x,y);V={k,x:a-(x-W/2)/k,y:b-(y-Hh/2)/k};draw()}
+$('zp').onclick=()=>{const k=V.k*1.8;vers({...V,k:Math.min(400,k)},300)};$('zm').onclick=()=>vers({...V,k:Math.max(fit(FR).k*.8,V.k/1.8)},300)
+cv.addEventListener('wheel',e=>{if(small()&&!e.ctrlKey)return;e.preventDefault();const r=cv.getBoundingClientRect();zoomer(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.006),e.clientX-r.left,e.clientY-r.top)},{passive:false})
+const dans=(o,x,y)=>{shape(o);if(x<o.B[0]||x>o.B[2]||y<o.B[1]||y>o.B[3]||!o.g)return false;g.save();g.setTransform(1,0,0,1,0,0);const r=g.isPointInPath(o.P,x,y,'evenodd');g.restore();return r}
+const depA=(x,y,tol)=>{let r=D.findIndex(d=>dans(d,x,y));if(r<0)r=D.findIndex(d=>d.x&&x>d.x[0]&&x<d.x[0]+d.x[2]&&y>d.x[1]&&y<d.x[1]+d.x[3]);if(r<0&&tol){let m=tol/V.k;D.forEach((d,i)=>{if(d.x)return;const e=Math.hypot(d.X-x,d.Y-y)-Math.min(d.B[2]-d.B[0],d.B[3]-d.B[1])/2;if(e<m){m=e;r=i}})}return r}
+const sous=(sx,sy)=>{const[x,y]=inv(sx,sy);if(jeu)return jeu.k==='carte'&&!jeu.fini?{d:depA(x,y,14)}:{}
+if(sel.c!==undefined){let k=C[sel.c].q.find(i=>dans(Q[i],x,y));if(k===undefined){let m=20;C[sel.c].q.forEach(i=>{const q=Q[i];if(!q.g)return;const[a,b]=pt((q.B[0]+q.B[2])/2,(q.B[1]+q.B[3])/2),e=Math.hypot(a-sx,b-sy);if(e<m){m=e;k=i}})}if(k!==undefined)return{q:k}}
+if(sel.d!==undefined){let k,m=26;D[sel.d].v.forEach(i=>{if(i===sel.c)return;const[a,b]=pt(C[i].x,C[i].y),e=Math.hypot(a-sx,b-sy);if(sel.c===undefined&&e<m){m=e;k=i}});if(k===undefined)k=D[sel.d].v.find(i=>i!==sel.c&&dans(C[i],x,y));if(k!==undefined)return{c:k};if(depA(x,y)===sel.d)return{}}
+return{d:depA(x,y,sel.d===undefined?14:0)}}
+const pc=new Set(PC.map(k=>DI[k]))
+const clic=(x,y)=>{const s=sous(x,y);if(s.d>=0&&pc.has(s.d)&&(D[s.d].B[2]-D[s.d].B[0])*V.k<40&&sel.d===undefined){vers(fit(IDF,.9));return}
+if(jeu){if(s.d>=0)repond(s.d);return}if(s.q!==undefined)aller({...sel,q:s.q});else if(s.c!==undefined)aller({d:sel.d,c:s.c});else if(s.d>=0)aller({d:s.d})}
+const P=new Map();let bouge=0,dist=0,deb=null,mid=null
+const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}
+cv.addEventListener('pointerdown',e=>{P.set(e.pointerId,pos(e));if(P.size===1){bouge=0;deb=pos(e)}else{bouge=99;const[a,b]=[...P.values()];dist=Math.hypot(a[0]-b[0],a[1]-b[1]);mid=[(a[0]+b[0])/2,(a[1]+b[1])/2]}})
+cv.addEventListener('pointermove',e=>{const p=pos(e),o=P.get(e.pointerId);if(!o){if(e.pointerType==='mouse')survol(p);return}
+if(P.size===1){bouge=Math.max(bouge,Math.hypot(p[0]-deb[0],p[1]-deb[1]));if(bouge>7){try{cv.setPointerCapture(e.pointerId)}catch{}cancelAnimationFrame(anim);V={...V,x:V.x-(p[0]-o[0])/V.k,y:V.y-(p[1]-o[1])/V.k};draw()}P.set(e.pointerId,p)}
+else{P.set(e.pointerId,p);const[a,b]=[...P.values()],n=Math.hypot(a[0]-b[0],a[1]-b[1]);const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;if(dist){V={...V,x:V.x-(mx-mid[0])/V.k,y:V.y-(my-mid[1])/V.k};zoomer(n/dist,mx,my)}dist=n;mid=[mx,my]}})
+const fin=e=>{const etait=P.size;P.delete(e.pointerId);dist=0;if(e.type==='pointerup'&&etait===1&&bouge<=7)clic(...pos(e))}
+cv.addEventListener('pointerup',fin);cv.addEventListener('pointercancel',fin);cv.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false})
+cv.addEventListener('pointerleave',()=>{if(hov!==null){hov=null;draw()}if(!jeu)$('tip').hidden=true})
+const survol=p=>{const s=sous(...p),h=s.q!==undefined?'q'+s.q:s.c!==undefined?'c'+s.c:s.d>=0?s.d:null,t=$('tip');cv.style.cursor=h===null?'grab':'pointer';if(h!==hov){hov=h;draw()}
+if(jeu||h===null){t.hidden=true;return}t.textContent=s.q!==undefined?Q[s.q].n:s.c!==undefined?C[s.c].n:D[s.d].n+' ('+D[s.d].c+')';t.hidden=false;const w=t.offsetWidth/2+6;t.style.left=Math.min(W-w,Math.max(w,p[0]))+'px';t.style.top=Math.max(54,p[1])+'px'}
+/* ---- recherche ---- */
+const IX=[...D.map((d,i)=>[sans(d.n+' '+d.c),d.n,'Département '+d.c,{d:i},0]),...C.map((c,i)=>[sans(c.n),c.n,pl(c.q.length,'quartier')+', '+D[DI[c.d]].n,{d:DI[c.d],c:i},1]),...Q.map((q,i)=>[sans(q.n),q.n,'Quartier à '+C[q.c[0]].n+' ('+C[q.c[0]].d+')',{d:DI[C[q.c[0]].d],c:q.c[0],q:i},2]),...H.map(h=>[sans(h[2]),h[2],'Histoire à '+h[1],{d:DI[C[h.c].d],c:h.c,q:h.q},1.5])]
+let tr=[];const cherche=()=>{const v=sans($('rech').value);if(!v){tr=[];$('res').innerHTML='';return}const m=v.split(' ')
+tr=IX.map(x=>{const w=x[0].split(' ');if(!m.every(a=>w.some(b=>b.startsWith(a))))return null;return[x[4]+(x[0]===v?-5:x[0].startsWith(v)?-1:0)+(/^\d+$/.test(v)&&x[3].c===undefined?-4:0)+x[0].length/400,x]}).filter(Boolean).sort((a,b)=>a[0]-b[0]).slice(0,8).map(x=>x[1])
+$('res').innerHTML=tr.length?tr.map((x,i)=>`<li><button data-i="${i}">${E(x[1])}<small>${E(x[2])}</small></button></li>`).join(''):'<li style="padding:10px">Rien trouvé. Cette ville n\'a peut-être pas de quartier prioritaire officiel.</li>'}
+const choisir=i=>{if(!tr[i])return;const s=tr[i][3];$('rech').value='';cherche();$('rech').blur();aller({...s},{haut:1})}
+$('rech').oninput=cherche;$('rech').onkeydown=e=>{if(e.key==='Enter')choisir(0);if(e.key==='Escape'){$('rech').value='';cherche()}};$('res').onclick=e=>{const b=e.target.closest('button');if(b)choisir(+b.dataset.i)};addEventListener('pointerdown',e=>{if(!e.target.closest('.find'))$('res').innerHTML=''})
+/* ---- départ ---- */
+css();const theme=()=>{css();draw()};matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);const obsT=new MutationObserver(theme);obsT.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
+sel=hash();panneau();const obsR=new ResizeObserver(taille);obsR.observe(cv.parentNode);taille();if(document.fonts)document.fonts.ready.then(draw)
+addEventListener('hashchange',()=>{const s=hash();if(s.d!==sel.d||s.c!==sel.c)aller(s,{h:1})})
+}
+</script></body></html>
